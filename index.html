@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inscription - Chœur vicarial</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; background: #f3f1f8; margin: 0; padding: 16px; color: #222; }
+  main { max-width: 520px; margin: auto; }
+  h1 { font-size: 1.3rem; color: #4b2a85; }
+  .carte { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  label { display: block; font-weight: bold; font-size: .9rem; margin-top: 10px; }
+  input, select { width: 100%; padding: 10px; margin-top: 4px; border: 1px solid #bbb; border-radius: 6px; font-size: 1rem; }
+  button { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #4b2a85; font-size: 1rem; margin-bottom: 10px; background: #fff; color: #4b2a85; }
+  button.principal { background: #4b2a85; color: #fff; }
+  button:disabled { opacity: .5; }
+  .tete { display: flex; justify-content: space-between; align-items: center; }
+  .tete button { width: auto; padding: 4px 10px; margin: 0; font-size: .85rem; }
+  #message { font-weight: bold; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Recensement des choristes – Chœur vicarial SAP Calavi</h1>
+  <p>Date limite : mercredi 16 décembre 2026 à 20h.</p>
+  <form id="formulaire">
+    <div class="carte">
+      <label>Paroisse
+        <select id="paroisse" required>
+          <option value="">-- Choisir --</option>
+          <option>Saint Antoine de Padoue CALAVI</option>
+          <option>Saint Paul de ZOGBADJE</option>
+          <option>Saint Michel CALAVI GBODJO</option>
+          <option>Notre-Dame de l'Immaculée Conception AKASSATO</option>
+          <option>Sainte Thérèse ADJAGBO</option>
+          <option>Sainte Joséphine BAKHITA CALAVI</option>
+          <option>Saint Albert Le Grand AÏTCHEDJI</option>
+          <option>Sainte Trinité CALAVI ZOPAH</option>
+          <option>Saint Jean Apôtre OUEGA</option>
+          <option>Saint Pierre TOKAN</option>
+          <option>Communauté Chrétienne St Gérard Magellan AHOSSOUGBETA</option>
+          <option>Communauté Chrétienne KANSOUNKPA</option>
+          <option>Communauté Chrétienne d'ATADJE</option>
+        </select>
+      </label>
+    </div>
+    <div id="enfants"></div>
+    <button type="button" id="ajouter">+ Ajouter un enfant</button>
+    <button type="submit" class="principal" id="envoyer">Envoyer</button>
+    <p id="message" role="status"></p>
+  </form>
+</main>
+
+<template id="modele">
+  <div class="carte enfant">
+    <div class="tete"><strong class="numero"></strong><button type="button" class="retirer">Retirer</button></div>
+    <label>Nom <input name="nom" required maxlength="60"></label>
+    <label>Prénoms <input name="prenoms" required maxlength="100"></label>
+    <label>Pupitre
+      <select name="pupitre" required>
+        <option value="">-- Choisir --</option>
+        <option>Soprano</option>
+          <option>Alto</option>
+          <option>Ténor</option>
+          <option>Basse</option>
+      </select>
+    </label>
+    <label>Âge (facultatif) <input name="age" type="number" min="3" max="25"></label>
+    <label>Téléphone des parents <input name="telephone" type="tel" required pattern="\+?[0-9 ]{8,20}"></label>
+  </div>
+</template>
+
+<script>
+  // Collez ici le lien de déploiement Apps Script (il se termine par /exec)
+  const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbyT01KnPDHU_79Jn1z1DyLveS_og6fu0tp21kZt-GAXRbmjbBZKGKHT-Qle9tFQTlx1/exec';
+  const CLE = 'brouillon-choeur-vicarial';
+  const $ = function (id) { return document.getElementById(id); };
+  let idEnvoi = nouvelId();
+
+  function nouvelId() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
+
+  function lire() {
+    return Array.from(document.querySelectorAll('.enfant')).map(function (c) {
+      const e = {};
+      c.querySelectorAll('input, select').forEach(function (champ) { e[champ.name] = champ.value; });
+      return e;
+    });
+  }
+
+  // Brouillon gardé sur le téléphone tant que l'envoi n'est pas confirmé
+  function sauver() {
+    try {
+      localStorage.setItem(CLE, JSON.stringify({ id: idEnvoi, paroisse: $('paroisse').value, enfants: lire() }));
+    } catch (e) {}
+  }
+
+  // Toute modification crée un nouvel envoi
+  function modifie() { idEnvoi = nouvelId(); $('message').textContent = ''; sauver(); }
+
+  function numeroter() {
+    const cartes = document.querySelectorAll('.enfant');
+    cartes.forEach(function (c, i) {
+      c.querySelector('.numero').textContent = 'Enfant ' + (i + 1);
+      c.querySelector('.retirer').hidden = cartes.length === 1;
+    });
+    $('envoyer').textContent = 'Envoyer (' + cartes.length + ' enfant' + (cartes.length > 1 ? 's' : '') + ')';
+  }
+
+  function ajouter(valeurs) {
+    const carte = $('modele').content.firstElementChild.cloneNode(true);
+    carte.querySelectorAll('input, select').forEach(function (champ) {
+      champ.value = (valeurs && valeurs[champ.name]) || '';
+    });
+    carte.querySelector('.retirer').onclick = function () {
+      if (!confirm('Retirer cet enfant ?')) return;
+      carte.remove(); numeroter(); modifie();
+    };
+    $('enfants').appendChild(carte);
+    numeroter();
+  }
+
+  function bloquer(oui) {
+    document.querySelectorAll('input, select, button').forEach(function (el) { el.disabled = oui; });
+  }
+
+  $('ajouter').onclick = function () { ajouter(); modifie(); };
+  $('formulaire').addEventListener('input', modifie);
+
+  $('formulaire').onsubmit = function (ev) {
+    ev.preventDefault();
+    const envoi = { id: idEnvoi, paroisse: $('paroisse').value, enfants: lire() };
+    sauver();
+    bloquer(true);
+    $('message').textContent = 'Envoi en cours…';
+    // text/plain évite le blocage CORS avec Apps Script
+    fetch(URL_SCRIPT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(envoi) })
+      .then(function (r) { return r.json(); }, function () { throw new Error('pas de connexion'); })
+      .then(function (rep) {
+        if (!rep.ok) throw new Error(rep.erreur);
+        bloquer(false);
+        $('enfants').innerHTML = '';
+        ajouter();
+        idEnvoi = nouvelId();
+        sauver();
+        $('message').textContent = rep.total + ' enfant(s) inscrit(s). Merci !';
+      })
+      .catch(function (err) {
+        bloquer(false);
+        $('message').textContent = 'Envoi non confirmé (' + err.message + '). Votre saisie est conservée, réessayez.';
+      });
+  };
+
+  let brouillon = null;
+  try { brouillon = JSON.parse(localStorage.getItem(CLE)); } catch (e) {}
+  if (brouillon && brouillon.enfants && brouillon.enfants.length) {
+    idEnvoi = brouillon.id;
+    $('paroisse').value = brouillon.paroisse;
+    brouillon.enfants.forEach(ajouter);
+  } else {
+    ajouter();
+  }
+</script>
+<!-- Décompte et bouton Quitter -->
+<script>
+(function () {
+  const limite = new Date('2026-12-16T20:00:00+01:00').getTime();
+  const formulaire = document.getElementById('formulaire');
+  const message = document.getElementById('message');
+
+  // Décompte en temps réel
+  const decompte = document.createElement('div');
+  decompte.className = 'carte';
+  decompte.style.cssText = 'text-align:center;font-weight:bold;font-size:1.1rem;color:#4b2a85';
+  formulaire.before(decompte);
+
+  function actualiser() {
+    const reste = Math.floor((limite - Date.now()) / 1000);
+    if (reste <= 0) {
+      decompte.textContent = '⛔ Les inscriptions sont closes.';
+      formulaire.hidden = true;
+      return;
+    }
+    const j = Math.floor(reste / 86400);
+    const h = Math.floor(reste % 86400 / 3600);
+    const m = Math.floor(reste % 3600 / 60);
+    const s = reste % 60;
+    decompte.textContent = '⏳ Il reste ' + j + ' j ' + h + ' h ' + m + ' min ' + s + ' s';
+    if (reste < 86400) decompte.style.color = '#c0392b';
+  }
+  actualiser();
+  setInterval(actualiser, 1000);
+
+  // Bouton Quitter, affiché après un envoi réussi
+  const quitter = document.createElement('button');
+  quitter.type = 'button';
+  quitter.textContent = 'Terminer et quitter';
+  quitter.hidden = true;
+  formulaire.appendChild(quitter);
+
+  new MutationObserver(function () {
+    quitter.hidden = !message.textContent.includes('inscrit(s)');
+  }).observe(message, { childList: true });
+
+  quitter.onclick = function () {
+    document.querySelector('main').innerHTML =
+      '<div class="carte" style="text-align:center"><h1>🙏 Merci !</h1>' +
+      '<p>Vos inscriptions sont enregistrées.<br>Vous pouvez fermer cette page.</p></div>';
+    window.close();
+  };
+})();
+</script>
+</body>
+</html>
